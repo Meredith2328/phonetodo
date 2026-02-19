@@ -110,7 +110,8 @@ class TodoViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             _progressItems.add(
-                ProgressItem(
+                index = 0,
+                element = ProgressItem(
                     title = normalizedTitle,
                     maxValue = safeMax,
                     currentValue = safeCurrent,
@@ -127,7 +128,8 @@ class TodoViewModel(application: Application) : AndroidViewModel(application) {
 
         mutateState {
             _todoItems.add(
-                TodoItem(
+                index = 0,
+                element = TodoItem(
                     title = normalizedTitle,
                     note = note.trim(),
                     createdAt = System.currentTimeMillis()

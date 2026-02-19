@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -41,6 +43,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -103,6 +106,13 @@ private enum class CompletedFilter(val label: String) {
 private fun PhoneTodoApp(todoViewModel: TodoViewModel = viewModel()) {
     val context = LocalContext.current
     val fileNameFormatter = remember { SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()) }
+    val progressItems = todoViewModel.progressItems
+    val todoItems = todoViewModel.todoItems
+    val completedItems = todoViewModel.completedEntries
+
+    val progressListState = rememberLazyListState()
+    val todoListState = rememberLazyListState()
+    val completedListState = rememberLazyListState()
 
     var showCreateProgressDialog by remember { mutableStateOf(false) }
     var showCreateTodoDialog by remember { mutableStateOf(false) }
@@ -112,6 +122,9 @@ private fun PhoneTodoApp(todoViewModel: TodoViewModel = viewModel()) {
     var completedSearchQuery by remember { mutableStateOf("") }
     var pendingBackupJson by remember { mutableStateOf<String?>(null) }
     var noteDialogState by remember { mutableStateOf<NoteDialogState?>(null) }
+    var previousProgressCount by remember { mutableStateOf(progressItems.size) }
+    var previousTodoCount by remember { mutableStateOf(todoItems.size) }
+    var previousCompletedCount by remember { mutableStateOf(completedItems.size) }
 
     val backupExporter = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -148,7 +161,8 @@ private fun PhoneTodoApp(todoViewModel: TodoViewModel = viewModel()) {
             modifier = Modifier.weight(1.2f)
         ) {
             ProgressSection(
-                items = todoViewModel.progressItems,
+                items = progressItems,
+                listState = progressListState,
                 onAction = todoViewModel::applyProgressAction,
                 onItemClick = { item ->
                     noteDialogState = NoteDialogState(
@@ -169,7 +183,8 @@ private fun PhoneTodoApp(todoViewModel: TodoViewModel = viewModel()) {
             modifier = Modifier.weight(1f)
         ) {
             TodoSection(
-                items = todoViewModel.todoItems,
+                items = todoItems,
+                listState = todoListState,
                 onComplete = todoViewModel::completeTodoItem,
                 onItemClick = { item ->
                     noteDialogState = NoteDialogState(
@@ -190,7 +205,8 @@ private fun PhoneTodoApp(todoViewModel: TodoViewModel = viewModel()) {
             modifier = Modifier.weight(1.15f)
         ) {
             CompletedSection(
-                items = todoViewModel.completedEntries,
+                items = completedItems,
+                listState = completedListState,
                 searchQuery = completedSearchQuery,
                 onSearchQueryChange = { completedSearchQuery = it },
                 filter = completedFilter,
@@ -213,6 +229,30 @@ private fun PhoneTodoApp(todoViewModel: TodoViewModel = viewModel()) {
             onTodoClick = { showCreateTodoDialog = true },
             onWriteClick = { showWriteActionDialog = true }
         )
+    }
+
+    LaunchedEffect(progressItems.size) {
+        val newSize = progressItems.size
+        if (newSize > previousProgressCount && newSize > 0) {
+            runCatching { progressListState.animateScrollToItem(0) }
+        }
+        previousProgressCount = newSize
+    }
+
+    LaunchedEffect(todoItems.size) {
+        val newSize = todoItems.size
+        if (newSize > previousTodoCount && newSize > 0) {
+            runCatching { todoListState.animateScrollToItem(0) }
+        }
+        previousTodoCount = newSize
+    }
+
+    LaunchedEffect(completedItems.size) {
+        val newSize = completedItems.size
+        if (newSize > previousCompletedCount && newSize > 0) {
+            runCatching { completedListState.animateScrollToItem(0) }
+        }
+        previousCompletedCount = newSize
     }
 
     if (showCreateProgressDialog) {
@@ -351,6 +391,7 @@ private fun SectionContainer(
 @Composable
 private fun ProgressSection(
     items: List<ProgressItem>,
+    listState: LazyListState,
     onAction: (String, ProgressAction) -> Unit,
     onItemClick: (ProgressItem) -> Unit
 ) {
@@ -362,6 +403,7 @@ private fun ProgressSection(
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -472,6 +514,7 @@ private fun ProgressSection(
 @Composable
 private fun TodoSection(
     items: List<TodoItem>,
+    listState: LazyListState,
     onComplete: (String) -> Unit,
     onItemClick: (TodoItem) -> Unit
 ) {
@@ -481,6 +524,7 @@ private fun TodoSection(
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -523,6 +567,7 @@ private fun TodoSection(
 @Composable
 private fun CompletedSection(
     items: List<CompletedEntry>,
+    listState: LazyListState,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     filter: CompletedFilter,
@@ -582,6 +627,7 @@ private fun CompletedSection(
         }
 
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
