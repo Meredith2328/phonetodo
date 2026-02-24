@@ -8,11 +8,11 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
-import kotlin.math.min
 
 enum class ProgressAction(val delta: Int, val label: String) {
     PLUS_ONE(1, "+1"),
     PLUS_FIVE(5, "+5"),
+    MINUS_ONE(-1, "-1"),
     COMPLETE(0, "\u5b8c\u6210")
 }
 
@@ -146,14 +146,14 @@ class TodoViewModel(application: Application) : AndroidViewModel(application) {
             val item = _progressItems[index]
             val nextValue = when (action) {
                 ProgressAction.COMPLETE -> item.maxValue
-                else -> min(item.currentValue + action.delta, item.maxValue)
+                else -> (item.currentValue + action.delta).coerceIn(0, item.maxValue)
             }
 
             prependCompleted(
                 title = item.title,
                 progressText = "$nextValue/${item.maxValue} (${action.label})",
                 source = CompletedSource.PROGRESS,
-                note = item.note
+                note = ""
             )
 
             if (nextValue >= item.maxValue) {
@@ -200,6 +200,61 @@ class TodoViewModel(application: Application) : AndroidViewModel(application) {
             val index = _completedEntries.indexOfFirst { it.id == itemId }
             if (index == -1) return@mutateState
             _completedEntries[index] = _completedEntries[index].copy(note = note.trim())
+        }
+    }
+
+    fun updateProgressDetails(itemId: String, maxValue: Int, currentValue: Int, note: String) {
+        mutateState {
+            val index = _progressItems.indexOfFirst { it.id == itemId }
+            if (index == -1) return@mutateState
+
+            val safeMax = maxValue.coerceAtLeast(1)
+            val safeCurrent = currentValue.coerceIn(0, safeMax)
+            val normalizedNote = note.trim()
+            val original = _progressItems[index]
+
+            if (safeCurrent >= safeMax) {
+                _progressItems.removeAt(index)
+                prependCompleted(
+                    title = original.title,
+                    progressText = "$safeMax/$safeMax (\u5b8c\u6210)",
+                    source = CompletedSource.PROGRESS,
+                    note = normalizedNote
+                )
+            } else {
+                _progressItems[index] = original.copy(
+                    maxValue = safeMax,
+                    currentValue = safeCurrent,
+                    note = normalizedNote
+                )
+            }
+        }
+    }
+
+    fun deleteProgressItem(itemId: String) {
+        mutateState {
+            val index = _progressItems.indexOfFirst { it.id == itemId }
+            if (index != -1) {
+                _progressItems.removeAt(index)
+            }
+        }
+    }
+
+    fun deleteTodoItem(itemId: String) {
+        mutateState {
+            val index = _todoItems.indexOfFirst { it.id == itemId }
+            if (index != -1) {
+                _todoItems.removeAt(index)
+            }
+        }
+    }
+
+    fun deleteCompletedItem(itemId: String) {
+        mutateState {
+            val index = _completedEntries.indexOfFirst { it.id == itemId }
+            if (index != -1) {
+                _completedEntries.removeAt(index)
+            }
         }
     }
 
